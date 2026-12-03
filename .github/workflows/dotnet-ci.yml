@@ -7,6 +7,33 @@ on:
     branches: [ "main" ]
 
 jobs:
+  windows-nls-time-zones:
+    runs-on: windows-latest
+    env:
+      DOTNET_SYSTEM_GLOBALIZATION_USENLS: '1'
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-dotnet@v4
+      with:
+        dotnet-version: 9.0.x
+    - name: Test location zones without ICU IANA lookup
+      run: dotnet test EventListener/EventListener.Tests/EventListener.Tests.csproj -c Release --filter FullyQualifiedName~LocationTimeZoneTests
+
+  deployment-scripts:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        shell: [pwsh, powershell]
+    steps:
+    - name: Checkout Repository
+      uses: actions/checkout@v4
+    - name: Test deployment scripts without controlling real services
+      shell: ${{ matrix.shell }}
+      run: |
+        ./deploy/tests/Upgrade-Service.Tests.ps1
+        ./deploy/tests/Test-ServiceSwitchover.Tests.ps1
+        ./deploy/tests/DeploymentOptions.Tests.ps1
+
   build-and-test:
     runs-on: ubuntu-latest
 
@@ -22,10 +49,10 @@ jobs:
           9.0.x
 
     - name: Restore Dependencies
-      run: dotnet restore SpeedListener/SpeedListener.sln
+      run: dotnet restore EventListener/EventListener.sln
 
     - name: Build Solution
-      run: dotnet build SpeedListener/SpeedListener.sln --configuration Release --no-restore
+      run: dotnet build EventListener/EventListener.sln --configuration Release --no-restore
 
     - name: Run xUnit Tests
-      run: dotnet test SpeedListener/SpeedListener.sln --configuration Release --no-build --verbosity normal
+      run: dotnet test EventListener/EventListener.sln --configuration Release --no-build --verbosity normal
