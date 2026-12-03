@@ -19,7 +19,7 @@ credentials through the same deployment process used by the listener. No cloud
 project, server address or agency-specific service is hardcoded.
 
 ```powershell
-.\SpeedListener.exe generate --port 12000 --list-targets
+.\EventListener.exe generate --port 12000 --list-targets
 ```
 
 Discovery reuses the listener's current-version mapping, including deletion and
@@ -43,13 +43,13 @@ Default: one event per second per selected device, cycling through targets in
 sorted location order for up to 60 seconds:
 
 ```powershell
-.\SpeedListener.exe generate --host 127.0.0.1 --port 12000 --duration 60
+.\EventListener.exe generate --host 127.0.0.1 --port 12000 --duration 60
 ```
 
 Increase load to 10 events per device per second for five minutes:
 
 ```powershell
-.\SpeedListener.exe generate --host '<test-server>' --port 12000 `
+.\EventListener.exe generate --host '<test-server>' --port 12000 `
     --rate-per-device 10 --duration 300
 ```
 
@@ -57,7 +57,7 @@ For 1,200 selected devices, these settings request 12,000 events/second in total
 Alternatively choose an aggregate rate across all devices:
 
 ```powershell
-.\SpeedListener.exe generate --host '<test-server>' --port 12000 `
+.\EventListener.exe generate --host '<test-server>' --port 12000 `
     --rate 5000 --duration 60
 ```
 
@@ -96,7 +96,7 @@ Supplying detector IDs bypasses database discovery. This is useful for testing t
 sender against a local UDP capture socket or targeting a known subset:
 
 ```powershell
-.\SpeedListener.exe generate --host 127.0.0.1 --port 12000 `
+.\EventListener.exe generate --host 127.0.0.1 --port 12000 `
     --detectors '123401,234501' --rate 100 --count 1000 --duration 60
 ```
 
@@ -144,7 +144,7 @@ to include two complete hourly growth cycles. Verify the server/container local 
 discovery and the receiving listener. An explicit override must match both processes.
 
 ```powershell
-.\SpeedListener.exe generate --host '<test-listener-host>' --port 12000 `
+.\EventListener.exe generate --host '<test-listener-host>' --port 12000 `
     --rate 334 --duration 7200 --format compact
 ```
 

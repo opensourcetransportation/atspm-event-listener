@@ -6,6 +6,6 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../SpeedListener/SpeedListener/SpeedListener.csproj" />
+    <ProjectReference Include="../../EventListener/EventListener/EventListener.csproj" />
   </ItemGroup>
 </Project>

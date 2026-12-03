@@ -22,7 +22,7 @@ using System.CommandLine;
 namespace SpeedListener;
 
 /// <summary>
-/// Entry point class for the ATSPM Speed Listener CLI Utility application.
+/// Entry point class for the ATSPM Event Listener CLI Utility application.
 /// </summary>
 public class Program
 {
@@ -82,7 +82,7 @@ public class Program
 
     private static async Task<int> RunCommandAsync(string[] args)
     {
-        var rootCommand = new RootCommand("ATSPM Speed Listener Utility")
+        var rootCommand = new RootCommand("ATSPM Event Listener Utility")
         {
             new EmmitterCommand(),
             new GenerateCommand(),

@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 
-[assembly: InternalsVisibleTo("SpeedListener.Tests")]
+[assembly: InternalsVisibleTo("EventListener.Tests")]
 
 namespace SpeedListener.Diagnostics;
 

@@ -16,7 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\SpeedListener\SpeedListener.csproj" />
+    <ProjectReference Include="..\EventListener\EventListener.csproj" />
   </ItemGroup>
 
   <ItemGroup>

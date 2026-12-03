@@ -1,9 +1,9 @@
 services:
   speed-listener:
-    image: "${SPEED_LISTENER_IMAGE:-atspm-speed-listener:local}"
+    image: "${SPEED_LISTENER_IMAGE:-atspm-event-listener:local}"
     build:
-      context: ../SpeedListener
-      dockerfile: SpeedListener/Dockerfile
+      context: ../EventListener
+      dockerfile: EventListener/Dockerfile
     env_file:
       - "${SPEED_LISTENER_ENV_FILE:?Set SPEED_LISTENER_ENV_FILE to your database configuration environment file}"
     environment:

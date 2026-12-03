@@ -4,12 +4,10 @@ The Windows x64 package is self-contained: no separate .NET installation is need
 Use Windows Server 2019, 2022, or 2025 x64. It includes native Windows service
 lifetime support and reads appsettings.json from the executable directory.
 These installation/upgrade examples assume a **complete multi-file publish folder**
-with SpeedListener.exe, SpeedListener.dll, dependency/runtime manifests and the
-maintained scripts under deploy/. The service test packages supplied with this
-branch have that layout. The current release-assets workflow instead produces
-single-file runtime archives; those are not interchangeable with the complete
-folder required by Upgrade-Service.ps1. If building from source, publish with
-`-p:PublishSingleFile=false` and use deployment scripts from this repository.
+with EventListener.exe, EventListener.dll, dependency/runtime manifests and the
+maintained scripts under deploy/. The Windows release ZIP includes this layout.
+If building from source, publish with `-p:PublishSingleFile=false` and copy the
+deployment scripts into the publish folder's `deploy/` directory.
 
 Configure appsettings.json for your deployment before installation. Use strict
 JSON without comments for Windows PowerShell 5.1 deployment scripts, which read
@@ -40,7 +38,7 @@ If you include credentials in a deployment ZIP, restrict access to both the ZIP
 and installed directory. Keep credential-bearing packages out of source control.
 
 Install paths are explicit parameters. Service names default to the application
-name `AtspmSpeedListener`, but can be changed with `-ServiceName`; use the same name
+name `AtspmEventListener`, but can be changed with `-ServiceName`; use the same name
 for installation, upgrades and diagnostics. Installation records that name in the
 service's `ATSPM_SERVICE_NAME` environment variable so the host uses the matching
 Windows service identity. The shared application event-log source remains
@@ -57,9 +55,9 @@ addresses and service names in examples are placeholders to replace for your age
 Open PowerShell **as Administrator** on the test server. Adjust the ZIP path:
 
 ```powershell
-Unblock-File C:\Temp\ATSPM-SpeedListener-win-x64.zip
-Expand-Archive C:\Temp\ATSPM-SpeedListener-win-x64.zip -DestinationPath C:\Services\ATSPM-SpeedListener-win-x64
-Set-Location C:\Services\ATSPM-SpeedListener-win-x64
+Unblock-File C:\Temp\ATSPM-EventListener-win-x64.zip
+Expand-Archive C:\Temp\ATSPM-EventListener-win-x64.zip -DestinationPath C:\Services\ATSPM-EventListener-win-x64
+Set-Location C:\Services\ATSPM-EventListener-win-x64
 $databaseHost = Read-Host 'Database host'
 $databasePort = [int](Read-Host 'Database TCP port')
 Test-NetConnection $databaseHost -Port $databasePort
@@ -81,11 +79,11 @@ the service under the selected account, and opens the configured UDP port only f
 
 ```powershell
 # Configure SpeedListenerConfiguration.UdpPort for your agency before installation.
-$installPath = 'C:\Services\ATSPM-SpeedListener-win-x64'
+$installPath = 'C:\Services\ATSPM-EventListener-win-x64'
 .\deploy\Install-Service.ps1 -InstallPath $installPath -SensorRemoteAddress '192.0.2.0/24'
-Start-Service AtspmSpeedListener
+Start-Service AtspmEventListener
 Start-Sleep -Seconds 10
-Get-Service AtspmSpeedListener
+Get-Service AtspmEventListener
 $port = (Get-Content (Join-Path $installPath 'appsettings.json') -Raw | ConvertFrom-Json).SpeedListenerConfiguration.UdpPort
 Get-NetUDPEndpoint -LocalPort $port
 Get-WinEvent -FilterHashtable @{LogName='Atspm'; ProviderName='AtspmSpeedListener'} -MaxEvents 20 |
@@ -167,7 +165,7 @@ and unsupported binary `Z4`/track-file `XT` messages remain rejected.
 For console output from a Windows service, run as Administrator:
 
 ```powershell
-.\deploy\Enable-StartupDiagnostics.ps1 -InstallPath $installPath -ServiceName 'AtspmSpeedListener'
+.\deploy\Enable-StartupDiagnostics.ps1 -InstallPath $installPath -ServiceName 'AtspmEventListener'
 ```
 
 It configures `ATSPM_STARTUP_LOG` for that service and grants the registered service
@@ -205,7 +203,7 @@ name and port; neither is assumed. Example values below are placeholders:
 
 ```powershell
 .\deploy\Test-ServiceSwitchover.ps1 -InstallPath $installPath `
-    -ExistingServiceName 'AgencyExistingListener' -CandidateServiceName 'AtspmSpeedListener' `
+    -ExistingServiceName 'AgencyExistingListener' -CandidateServiceName 'AtspmEventListener' `
     -TargetPort 12000 -DurationSeconds 60
 ```
 
@@ -229,10 +227,10 @@ applies to a complete archive/save attempt, and success reports archived
 device-hour contributions, event count and fully archived envelope count.
 
 ```powershell
-Stop-Service AtspmSpeedListener
-Start-Service AtspmSpeedListener
+Stop-Service AtspmEventListener
+Start-Service AtspmEventListener
 # After a settings change:
-Restart-Service AtspmSpeedListener
+Restart-Service AtspmEventListener
 ```
 
 With the default settings, allow the 45-second drain plus the host's five-second
@@ -240,19 +238,31 @@ shutdown margin; forced termination can
 lose queued events. UDP and the in-memory queue provide no durable delivery guarantee.
 
 If startup fails, check the Atspm and Application event logs. For direct console
-diagnostics, stop the service first and run ` .\SpeedListener.exe listener ` from
+diagnostics, stop the service first and run ` .\EventListener.exe listener ` from
 an elevated shell in the installation folder; press Ctrl+C to stop. This uses the
 same database settings and can write events if sensors are sending traffic.
 Connection failures usually mean network access, credentials, TLS configuration,
 or missing speed-sensor mappings. A zero mapping count prevents startup.
 
+## UDOT staging with a Cloud SQL Auth Proxy
+
+See [Install or upgrade the UDOT staging listener with a proxy](udot-proxy-install.md).
+
 ## Upgrade an existing service
 
 Extract a complete new Windows x64 publish package outside the installation folder,
-then run the reusable script as Administrator:
+then run the reusable script in Administrator PowerShell.
+
+For a fresh Event Listener installation, pass `-ServiceName AtspmEventListener`.
+For an existing Speed Listener installation, pass its current service ID and
+install folder. The upgrader updates its executable and local firewall program
+filters in place. The service ID, UDP settings, account and proxy dependency
+carry forward. On failure it attempts to restore the executable registration
+and firewall filters. Group Policy firewall rules tied to the old executable
+must be updated by the policy owner.
 
 ```powershell
-$source = 'C:\Temp\ATSPM-SpeedListener-new'
+$source = 'C:\Temp\ATSPM-EventListener-win-x64'
 & (Join-Path $source 'deploy\Upgrade-Service.ps1') -SourcePath $source `
     -InstallPath 'C:\Services\ATSPM-SpeedListener-win-x64' `
     -ServiceName 'AtspmSpeedListener' -TimeoutSeconds 90
@@ -273,7 +283,9 @@ need an explicit readiness port. For a stopped service, the script reads the por
 from appsettings.json unless `-ExpectedPort` is supplied.
 A previously stopped service remains stopped. If copying or startup fails, the
 script restores the previous runtime files, removes newly added runtime files,
-and attempts to restore the original service state. Rollback failures are reported
+and attempts to restore the original service state. During the rename, the
+backup also includes the prior service command and firewall filters in `registration.json`.
+Rollback failures are reported
 with the backup path. No process is forcibly terminated, and unrelated services are never stopped by this upgrade script.
 
 Retain backups until the upgraded service is verified; remove old backups later
@@ -282,9 +294,9 @@ using your normal maintenance process.
 To remove service registration and its firewall rule (files remain):
 
 ```powershell
-Stop-Service AtspmSpeedListener
-sc.exe delete AtspmSpeedListener
-Remove-NetFirewallRule -Name AtspmSpeedListener-UDP
+Stop-Service AtspmEventListener
+sc.exe delete AtspmEventListener
+Remove-NetFirewallRule -Name AtspmEventListener-UDP
 ```
 
 References: [Microsoft Windows service hosting](https://learn.microsoft.com/en-us/dotnet/core/extensions/windows-service),

@@ -2,13 +2,14 @@
 .SYNOPSIS
 Upgrades a selected listener from a complete Windows publish folder.
 .DESCRIPTION
-Preserves agency configuration, service identity, environment and firewall rules.
+Preserves agency configuration, service identity and environment. Migrates the
+registered executable and local firewall program filters from SpeedListener.exe.
 Backs up runtime files and attempts rollback if copying or startup fails.
 .PARAMETER ExpectedPort
 Optional readiness port override. Otherwise a running service's effective UDP
 binding is used; a stopped service's port is read from appsettings.json.
 .EXAMPLE
-.\Upgrade-Service.ps1 -SourcePath 'D:\Staging\SpeedListener' -InstallPath 'D:\Apps\SpeedListener' -ServiceName RegionalSpeedListener
+.\Upgrade-Service.ps1 -SourcePath 'D:\Staging\EventListener' -InstallPath 'D:\Apps\SpeedListener' -ServiceName AtspmSpeedListener
 #>
 
 #Requires -RunAsAdministrator
@@ -28,7 +29,8 @@ if ($source -eq $install -or $source.StartsWith($install + '\', [StringCompariso
     throw 'Extract the new publish folder outside the installation directory.'
 }
 if ($install -eq [IO.Path]::GetPathRoot($install).TrimEnd('\')) { throw 'The install directory cannot be a drive root.' }
-foreach ($name in @('SpeedListener.exe','SpeedListener.dll','SpeedListener.deps.json','SpeedListener.runtimeconfig.json')) {
+$runtimeManifests = @('EventListener.deps.json','EventListener.runtimeconfig.json')
+foreach ($name in @('EventListener.exe','EventListener.dll') + $runtimeManifests) {
     if (!(Test-Path -LiteralPath (Join-Path $source $name) -PathType Leaf)) {
         throw "The source must be a complete Windows publish folder; missing $name."
     }
@@ -40,9 +42,23 @@ $settingsPath = Join-Path $install 'appsettings.json'
 $settings = Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json
 $registration = Get-CimInstance Win32_Service -Filter "Name='$ServiceName'"
 if (!$registration) { throw "Service $ServiceName is not installed." }
-$exePath = if ($registration.PathName -match '^"([^"]+)"') { $Matches[1] } else { ($registration.PathName -split '\s+')[0] }
-if ([IO.Path]::GetFullPath($exePath) -ne (Join-Path $install 'SpeedListener.exe')) {
+if ($registration.PathName -notmatch '^(?:"([^"]+)"|([^\s"]+))(?<Arguments>\s.*|$)') {
+    throw 'Cannot read the registered service command line.'
+}
+$registeredExe = if ($Matches[1]) { $Matches[1] } else { $Matches[2] }
+$exePath = [IO.Path]::GetFullPath($registeredExe)
+$newExe = Join-Path $install 'EventListener.exe'
+$legacyExe = Join-Path $install 'SpeedListener.exe'
+if ($exePath -notin @($legacyExe, $newExe)) {
     throw 'The registered service executable does not match InstallPath.'
+}
+$renameExecutable = $exePath -eq $legacyExe
+$newCommand = '"{0}"{1}' -f $newExe, $Matches['Arguments']
+$newDisplayName = if ($registration.DisplayName -eq 'ATSPM Speed Listener') { 'ATSPM Event Listener' } else { $registration.DisplayName }
+$firewallFilters = @()
+if ($renameExecutable) {
+    $firewallFilters = @(Get-NetFirewallApplicationFilter -PolicyStore PersistentStore |
+        Where-Object { [Environment]::ExpandEnvironmentVariables($_.Program) -eq $legacyExe })
 }
 $service = Get-Service -Name $ServiceName
 if ($service.Status -notin @('Running','Stopped')) { throw 'Wait for the service to finish starting or stopping before upgrading.' }
@@ -70,7 +86,7 @@ $timeout = [TimeSpan]::FromSeconds($TimeoutSeconds)
 $files = @(Get-ChildItem -LiteralPath $source -Recurse -File | Where-Object {
     $relative = $_.FullName.Substring($source.Length + 1)
     $relative -notmatch '(^|\\)Configuration(\\|$)' -and
-    ($_.Extension -in @('.dll','.exe','.pdb') -or $_.Name -in @('SpeedListener.deps.json','SpeedListener.runtimeconfig.json'))
+    ($_.Extension -in @('.dll','.exe','.pdb') -or $_.Name -in $runtimeManifests)
 } | ForEach-Object {
     $relative = $_.FullName.Substring($source.Length + 1)
     $destination = Join-Path $install $relative
@@ -110,6 +126,14 @@ function Start-UpgradeService {
     throw "$ServiceName did not bind UDP $port within $TimeoutSeconds seconds."
 }
 
+function Set-UpgradeRegistration([string]$PathName, [string]$DisplayName) {
+    $result = Invoke-CimMethod -InputObject $registration -MethodName Change -Arguments @{
+        PathName = $PathName
+        DisplayName = $DisplayName
+    }
+    if ($result.ReturnValue -ne 0) { throw "Could not update service registration. Win32_Service.Change returned $($result.ReturnValue)." }
+}
+
 $backupRoot = Join-Path $install '.upgrade-backups'
 if ((Test-Path -LiteralPath $backupRoot) -and
     ((Get-Item -LiteralPath $backupRoot -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) {
@@ -117,6 +141,8 @@ if ((Test-Path -LiteralPath $backupRoot) -and
 }
 $backup = Join-Path $backupRoot ((Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [Guid]::NewGuid().ToString('N'))
 $changed = [Collections.Generic.List[object]]::new()
+$changedFilters = [Collections.Generic.List[object]]::new()
+$registrationChanged = $false
 Write-Host "Upgrading only $ServiceName with readiness UDP port $port."
 Stop-UpgradeService
 try {
@@ -129,10 +155,27 @@ try {
         }
     }
     $files | Select-Object Relative, Existed | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $backup 'manifest.json') -Encoding UTF8
+    if ($renameExecutable) {
+        [ordered]@{
+            ServiceName = $ServiceName
+            PathName = $registration.PathName
+            DisplayName = $registration.DisplayName
+            FirewallFilters = @($firewallFilters | Select-Object InstanceID, Program)
+        } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $backup 'registration.json') -Encoding UTF8
+    }
     foreach ($file in $files) {
         New-Item -ItemType Directory -Path (Split-Path $file.Destination -Parent) -Force | Out-Null
         $changed.Add($file)
         Copy-Item -LiteralPath $file.Source -Destination $file.Destination -Force
+    }
+    if ($renameExecutable) {
+        foreach ($filter in $firewallFilters) {
+            $originalProgram = $filter.Program
+            Set-NetFirewallApplicationFilter -InputObject $filter -Program $newExe
+            $changedFilters.Add(@{ Filter = $filter; Program = $originalProgram })
+        }
+        Set-UpgradeRegistration $newCommand $newDisplayName
+        $registrationChanged = $true
     }
     if ($wasRunning) { Start-UpgradeService }
     Write-Host "Upgrade complete. Backup: $backup"
@@ -143,6 +186,12 @@ catch {
     Write-Warning 'Upgrade failed. Restoring the previous runtime files.'
     try {
         Stop-UpgradeService
+        if ($registrationChanged) {
+            Set-UpgradeRegistration $registration.PathName $registration.DisplayName
+        }
+        foreach ($change in $changedFilters) {
+            Set-NetFirewallApplicationFilter -InputObject $change.Filter -Program $change.Program
+        }
         foreach ($file in $changed) {
             if ($file.Existed) {
                 Copy-Item -LiteralPath (Join-Path $backup $file.Relative) -Destination $file.Destination -Force

@@ -1,4 +1,7 @@
-# ATSPM Speed Listener
+# ATSPM Event Listener
+
+For Windows setup, see the [service guide](docs/windows-service.md) and the
+[UDOT staging proxy guide](docs/udot-proxy-install.md).
 
 A .NET worker that receives speed-sensor datagrams and writes hourly compressed
 speed-event logs directly to an ATSPM event-log database. Shared ATSPM domain,
@@ -11,26 +14,26 @@ lives in this repository.
 Run the UDP listener:
 
 ```powershell
-dotnet run --project SpeedListener/SpeedListener -- listener
+dotnet run --project EventListener/EventListener -- listener
 ```
 
 Override the UDP port:
 
 ```powershell
-dotnet run --project SpeedListener/SpeedListener -- listener --port 10088
+dotnet run --project EventListener/EventListener -- listener --port 10088
 ```
 
 Discover current speed devices from the configuration database and generate one
 synthetic speed event per device per second for 60 seconds:
 
 ```powershell
-.\SpeedListener.exe generate --host 127.0.0.1 --port 12000 --duration 60
+.\EventListener.exe generate --host 127.0.0.1 --port 12000 --duration 60
 ```
 
 Preview the target device IDs without sending packets:
 
 ```powershell
-.\SpeedListener.exe generate --port 12000 --list-targets
+.\EventListener.exe generate --port 12000 --list-targets
 ```
 
 Use your test listener's actual port. Configuration is read from the executable's
@@ -42,7 +45,7 @@ coverage, isolated tests and result interpretation.
 The older sample emitter is also available:
 
 ```powershell
-dotnet run --project SpeedListener/SpeedListener -- emitter --host 127.0.0.1 --port 10088
+dotnet run --project EventListener/EventListener -- emitter --host 127.0.0.1 --port 10088
 ```
 
 The listener supports UDP only. On IPv6-capable systems it binds a dual-stack
@@ -110,7 +113,7 @@ non-deleted version effective at the location wall clock is selected, then its
 lowest-ID active SpeedSensor. Deleting a version allows the previous eligible
 version to become current, matching ATSPM; an inactive device never wins selection.
 
-The service reads the legacy packet layout used by the ATSPM Speed Listener pull
+The service reads the legacy packet layout used by the ATSPM Event Listener pull
 request: MPH at byte 8, KPH at byte 9, a six-byte ASCII detector identifier at
 bytes 10-15, and an optional timestamp suffix. Compact packets starting with `XS`
 omit the six-byte prefix: MPH is at byte 2, KPH at byte 3, and the six-digit
@@ -211,7 +214,7 @@ The [deployment script reference](deploy/README.md) lists the configurable tools
 for installation, upgrades, diagnostics, packet capture and switchover testing.
 
 ```powershell
-dotnet test SpeedListener/SpeedListener.sln
+dotnet test EventListener/EventListener.sln
 ```
 
 The container image starts the `listener` command by default and should expose

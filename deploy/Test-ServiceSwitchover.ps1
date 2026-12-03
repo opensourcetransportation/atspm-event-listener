@@ -5,7 +5,7 @@ Temporarily transfers a specified UDP port to a candidate listener.
 Requires the existing service name and target port. Restores original settings,
 firewall ports and service states after the test, including when testing fails.
 .EXAMPLE
-.\Test-ServiceSwitchover.ps1 -InstallPath 'D:\Apps\SpeedListener' -ExistingServiceName ExistingListener -CandidateServiceName RegionalSpeedListener -TargetPort 12000 -DurationSeconds 60
+.\Test-ServiceSwitchover.ps1 -InstallPath 'D:\Apps\EventListener' -ExistingServiceName ExistingListener -CandidateServiceName RegionalEventListener -TargetPort 12000 -DurationSeconds 60
 #>
 
 #Requires -RunAsAdministrator
@@ -13,7 +13,7 @@ firewall ports and service states after the test, including when testing fails.
 param(
     [Parameter(Mandatory = $true)][string]$InstallPath,
     [Parameter(Mandatory = $true)][ValidatePattern('^[A-Za-z0-9_-]+$')][string]$ExistingServiceName,
-    [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$CandidateServiceName = 'AtspmSpeedListener',
+    [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$CandidateServiceName = 'AtspmEventListener',
     [Parameter(Mandatory = $true)][ValidateRange(1,65535)][int]$TargetPort,
     [ValidateRange(1,3600)][int]$DurationSeconds = 60,
     [ValidateRange(1,300)][int]$TimeoutSeconds = 60,
@@ -36,7 +36,7 @@ if (!$existing -or $existing.State -ne 'Running') { throw 'The existing service 
 if (!$candidate -or $candidate.State -notin @('Running','Stopped')) { throw 'The candidate service must be running or stopped.' }
 $candidateWasRunning = $candidate.State -eq 'Running'
 $exePath = if ($candidate.PathName -match '^"([^"]+)"') { $Matches[1] } else { ($candidate.PathName -split '\s+')[0] }
-if ([IO.Path]::GetFullPath($exePath) -ne (Join-Path $install 'SpeedListener.exe')) {
+if ([IO.Path]::GetFullPath($exePath) -notin @((Join-Path $install 'EventListener.exe'), (Join-Path $install 'SpeedListener.exe'))) {
     throw 'The candidate service executable does not match InstallPath.'
 }
 if (!(Get-NetUDPEndpoint -LocalPort $TargetPort -ErrorAction SilentlyContinue | Where-Object OwningProcess -eq $existing.ProcessId)) {

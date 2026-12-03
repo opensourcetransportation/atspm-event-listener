@@ -16,7 +16,7 @@ function Get-CimInstance {
     param([string]$ClassName, [string]$Filter)
     $name = $Filter.Substring(6).TrimEnd("'")
     $service = Get-Service $name
-    [pscustomobject]@{ State = $service.Status; ProcessId = $service.ProcessId; PathName = ('"{0}" listener' -f (Join-Path $script:install 'SpeedListener.exe')) }
+    [pscustomobject]@{ State = $service.Status; ProcessId = $service.ProcessId; PathName = ('"{0}" listener' -f (Join-Path $script:install 'EventListener.exe')) }
 }
 function Get-NetUDPEndpoint {
     [CmdletBinding()]

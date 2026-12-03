@@ -17,23 +17,23 @@ permissions:
 
 jobs:
   build-assets:
-    name: Build Standalone Executables
+    name: Build Release Packages
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
         include:
           - os: windows-latest
             runtime: win-x64
-            archive_cmd: Compress-Archive -Path publish/* -DestinationPath atspm-speed-listener-win-x64.zip
-            archive_file: atspm-speed-listener-win-x64.zip
+            archive_cmd: Compress-Archive -Path publish/* -DestinationPath atspm-event-listener-win-x64.zip
+            archive_file: atspm-event-listener-win-x64.zip
           - os: ubuntu-latest
             runtime: linux-x64
-            archive_cmd: tar -czvf atspm-speed-listener-linux-x64.tar.gz -C publish .
-            archive_file: atspm-speed-listener-linux-x64.tar.gz
+            archive_cmd: tar -czvf atspm-event-listener-linux-x64.tar.gz -C publish .
+            archive_file: atspm-event-listener-linux-x64.tar.gz
           - os: macos-latest
             runtime: osx-x64
-            archive_cmd: tar -czvf atspm-speed-listener-osx-x64.tar.gz -C publish .
-            archive_file: atspm-speed-listener-osx-x64.tar.gz
+            archive_cmd: tar -czvf atspm-event-listener-osx-x64.tar.gz -C publish .
+            archive_file: atspm-event-listener-osx-x64.tar.gz
 
     steps:
     - name: Checkout Repository
@@ -46,8 +46,16 @@ jobs:
           8.0.x
           9.0.x
 
-    - name: Publish Single File Binary
-      run: dotnet publish SpeedListener/SpeedListener/SpeedListener.csproj -c Release -r ${{ matrix.runtime }} --self-contained true -p:PublishSingleFile=true -p:PublishReadyToRun=true -o publish
+    - name: Publish Runtime
+      run: dotnet publish EventListener/EventListener/EventListener.csproj -c Release -r ${{ matrix.runtime }} --self-contained true -p:PublishSingleFile=${{ matrix.runtime != 'win-x64' }} -p:PublishReadyToRun=true -o publish
+
+    - name: Include Windows deployment tools and guides
+      if: matrix.runtime == 'win-x64'
+      shell: pwsh
+      run: |
+        New-Item -ItemType Directory -Path publish/deploy,publish/docs | Out-Null
+        Copy-Item deploy/*.ps1 -Destination publish/deploy
+        Copy-Item docs/windows-service.md,docs/udot-proxy-install.md -Destination publish/docs
 
     - name: Archive Binary
       shell: pwsh

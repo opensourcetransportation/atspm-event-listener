@@ -18,7 +18,26 @@ function Get-Service {
 function Get-CimInstance {
     param([string]$ClassName, [string]$Filter)
     if ($Filter -ne "Name='$script:expectedServiceName'") { throw 'Unexpected service query.' }
-    [pscustomobject]@{ PathName = ('"{0}" listener' -f $script:registeredExe); State = $script:fakeService.Status; ProcessId = 42 }
+    [pscustomobject]@{ PathName = $script:registeredCommand; DisplayName = $script:displayName; State = $script:fakeService.Status; ProcessId = 42 }
+}
+function Invoke-CimMethod {
+    param($InputObject, [string]$MethodName, [hashtable]$Arguments)
+    if ($MethodName -ne 'Change' -or $Arguments.Count -ne 2) { throw 'Unexpected registration update.' }
+    $script:registeredCommand = $Arguments.PathName
+    $script:displayName = $Arguments.DisplayName
+    $script:registrationUpdates++
+    [pscustomobject]@{ ReturnValue = 0 }
+}
+function Get-NetFirewallApplicationFilter {
+    param($PolicyStore)
+    if ($PolicyStore -ne 'PersistentStore') { throw 'Unexpected firewall policy store.' }
+    $script:firewallFilter
+    $script:unrelatedFilter
+}
+function Set-NetFirewallApplicationFilter {
+    param($InputObject, [string]$Program)
+    if ($InputObject.InstanceID -ne 'selected') { throw 'Unrelated firewall rule was modified.' }
+    $InputObject.Program = $Program
 }
 function Start-Service {
     param([string]$Name)
@@ -43,7 +62,7 @@ function Get-NetUDPEndpoint {
 }
 function Copy-Item {
     param([string]$LiteralPath, [string]$Destination, [switch]$Force)
-    if ($script:failCopy -and $LiteralPath -eq (Join-Path $script:source 'SpeedListener.runtimeconfig.json')) {
+    if ($script:failCopy -and $LiteralPath -eq (Join-Path $script:source 'EventListener.runtimeconfig.json')) {
         throw 'Simulated copy failure.'
     }
     Microsoft.PowerShell.Management\Copy-Item -LiteralPath $LiteralPath -Destination $Destination -Force:$Force
@@ -61,7 +80,7 @@ function New-Scenario([string]$Name, [string]$State = 'Running', [int]$Port = 15
     $script:source = Join-Path $root 'source'
     $script:install = Join-Path $root 'installed'
     New-Item -ItemType Directory -Path $script:source, $script:install -Force | Out-Null
-    foreach ($name in @('SpeedListener.exe','SpeedListener.dll','SpeedListener.deps.json','SpeedListener.runtimeconfig.json')) {
+    foreach ($name in @('EventListener.exe','EventListener.dll','EventListener.deps.json','EventListener.runtimeconfig.json')) {
         [IO.File]::WriteAllText((Join-Path $script:source $name), "new $name")
         [IO.File]::WriteAllText((Join-Path $script:install $name), "old $name")
     }
@@ -73,8 +92,13 @@ function New-Scenario([string]$Name, [string]$State = 'Running', [int]$Port = 15
     [IO.File]::WriteAllText((Join-Path $script:source 'Configuration\Custom.dll'), 'must not replace configuration')
     [IO.File]::WriteAllText((Join-Path $script:install 'Configuration\Custom.dll'), 'preserve configuration')
     New-Item -ItemType Directory -Path (Join-Path $script:source 'fr') | Out-Null
-    [IO.File]::WriteAllText((Join-Path $script:source 'fr\SpeedListener.resources.dll'), 'satellite assembly')
-    $script:registeredExe = Join-Path $script:install 'SpeedListener.exe'
+    [IO.File]::WriteAllText((Join-Path $script:source 'fr\EventListener.resources.dll'), 'satellite assembly')
+    $script:registeredExe = Join-Path $script:install 'EventListener.exe'
+    $script:registeredCommand = '"{0}" listener' -f $script:registeredExe
+    $script:displayName = 'ATSPM Event Listener'
+    $script:firewallFilter = [pscustomobject]@{ InstanceID = 'selected'; Program = $null }
+    $script:unrelatedFilter = [pscustomobject]@{ InstanceID = 'legacy'; Program = 'C:\Other\SpeedListener.exe' }
+    $script:registrationUpdates = 0
     $script:fakeService = [pscustomobject]@{ Status = $State }
     $script:fakeService | Add-Member ScriptMethod Stop { $script:stopCount++; $this.Status = 'Stopped' }
     $script:fakeService | Add-Member ScriptMethod WaitForStatus {
@@ -102,11 +126,11 @@ function Assert-UpgradeFails {
 New-Scenario 'running'
 & $upgrade -SourcePath $script:source -InstallPath $script:install -TimeoutSeconds 1
 Assert-Preserved
-Assert-Equal 'new SpeedListener.dll' ([IO.File]::ReadAllText((Join-Path $script:install 'SpeedListener.dll'))) 'DLL upgraded'
-Assert-Equal 'satellite assembly' ([IO.File]::ReadAllText((Join-Path $script:install 'fr\SpeedListener.resources.dll'))) 'Nested runtime copied'
+Assert-Equal 'new EventListener.dll' ([IO.File]::ReadAllText((Join-Path $script:install 'EventListener.dll'))) 'DLL upgraded'
+Assert-Equal 'satellite assembly' ([IO.File]::ReadAllText((Join-Path $script:install 'fr\EventListener.resources.dll'))) 'Nested runtime copied'
 Assert-Equal 'Running' $script:fakeService.Status 'Running state restored'
 $backup = Get-ChildItem -LiteralPath (Join-Path $script:install '.upgrade-backups') -Directory | Select-Object -First 1
-Assert-Equal 'old SpeedListener.dll' ([IO.File]::ReadAllText((Join-Path $backup.FullName 'SpeedListener.dll'))) 'Old DLL backed up'
+Assert-Equal 'old EventListener.dll' ([IO.File]::ReadAllText((Join-Path $backup.FullName 'EventListener.dll'))) 'Old DLL backed up'
 
 New-Scenario 'custom' 'Running' 25000 'RegionalSpeedListener'
 & $upgrade -SourcePath $script:source -InstallPath $script:install -ServiceName $script:expectedServiceName -TimeoutSeconds 1
@@ -152,16 +176,16 @@ Assert-Equal 0 $script:stopCount 'Ambiguous port rejected before stopping'
 New-Scenario 'rollback'
 $script:failFirstStart = $true
 Assert-UpgradeFails
-Assert-Equal 'old SpeedListener.dll' ([IO.File]::ReadAllText((Join-Path $script:install 'SpeedListener.dll'))) 'Old DLL restored'
+Assert-Equal 'old EventListener.dll' ([IO.File]::ReadAllText((Join-Path $script:install 'EventListener.dll'))) 'Old DLL restored'
 Assert-Equal $false (Test-Path -LiteralPath (Join-Path $script:install 'NewDependency.dll')) 'New dependency removed'
-Assert-Equal $false (Test-Path -LiteralPath (Join-Path $script:install 'fr\SpeedListener.resources.dll')) 'New nested asset removed'
+Assert-Equal $false (Test-Path -LiteralPath (Join-Path $script:install 'fr\EventListener.resources.dll')) 'New nested asset removed'
 Assert-Equal 'Running' $script:fakeService.Status 'Old service restarted'
 Assert-Preserved
 
 New-Scenario 'copy-failure'
 $script:failCopy = $true
 Assert-UpgradeFails
-Assert-Equal 'old SpeedListener.dll' ([IO.File]::ReadAllText((Join-Path $script:install 'SpeedListener.dll'))) 'Copy failure restores old DLL'
+Assert-Equal 'old EventListener.dll' ([IO.File]::ReadAllText((Join-Path $script:install 'EventListener.dll'))) 'Copy failure restores old DLL'
 Assert-Equal $false (Test-Path -LiteralPath (Join-Path $script:install 'NewDependency.dll')) 'Copy failure removes new asset'
 Assert-Equal 'Running' $script:fakeService.Status 'Copy failure restores service'
 Assert-Preserved
@@ -169,17 +193,17 @@ Assert-Preserved
 New-Scenario 'bind-failure'
 $script:failFirstBind = $true
 Assert-UpgradeFails
-Assert-Equal 'old SpeedListener.dll' ([IO.File]::ReadAllText((Join-Path $script:install 'SpeedListener.dll'))) 'Bind failure restores old DLL'
+Assert-Equal 'old EventListener.dll' ([IO.File]::ReadAllText((Join-Path $script:install 'EventListener.dll'))) 'Bind failure restores old DLL'
 Assert-Equal 'Running' $script:fakeService.Status 'Bind failure restores service'
 Assert-Preserved
 
 New-Scenario 'wrong-service-path'
-$script:registeredExe = Join-Path $script:source 'SpeedListener.exe'
+$script:registeredCommand = '"{0}" listener' -f (Join-Path $script:source 'EventListener.exe')
 Assert-UpgradeFails
 Assert-Equal 0 $script:stopCount 'Wrong service was not stopped'
 
 New-Scenario 'incomplete-package'
-Remove-Item -LiteralPath (Join-Path $script:source 'SpeedListener.deps.json')
+Remove-Item -LiteralPath (Join-Path $script:source 'EventListener.deps.json')
 Assert-UpgradeFails
 Assert-Equal 0 $script:stopCount 'Incomplete package rejected before stopping'
 
@@ -188,5 +212,30 @@ $script:source = $script:install
 Assert-UpgradeFails
 Assert-Equal 0 $script:stopCount 'Overlapping paths rejected before stopping'
 
-Write-Host 'PASS: fourteen upgrade scenarios. No real services were controlled.'
+foreach ($startupFails in @($false,$true)) {
+    New-Scenario "migration-$startupFails"
+    $oldExe = Join-Path $script:install 'SpeedListener.exe'
+    [IO.File]::WriteAllText($oldExe, 'old binary')
+    $oldCommand = '"{0}" listener --port 15000' -f $oldExe
+    $script:registeredCommand = $oldCommand
+    $script:displayName = 'ATSPM Speed Listener'
+    $script:firewallFilter.Program = $oldExe
+    $script:failFirstStart = $startupFails
+    if ($startupFails) {
+        Assert-UpgradeFails
+        Assert-Equal $oldCommand $script:registeredCommand 'Rollback restores service command'
+        Assert-Equal 'ATSPM Speed Listener' $script:displayName 'Rollback restores display name'
+        Assert-Equal $oldExe $script:firewallFilter.Program 'Rollback restores firewall program'
+        Assert-Equal 2 $script:registrationUpdates 'Registration changed and restored'
+    } else {
+        & $upgrade -SourcePath $script:source -InstallPath $script:install -TimeoutSeconds 1
+        Assert-Equal ($oldCommand.Replace('SpeedListener.exe','EventListener.exe')) $script:registeredCommand 'New executable with original arguments'
+        Assert-Equal 'ATSPM Event Listener' $script:displayName 'Updated product display name'
+        Assert-Equal $script:registeredExe $script:firewallFilter.Program 'New firewall program'
+        Assert-Equal 1 $script:registrationUpdates 'Existing service updated once'
+    }
+    Assert-Equal 'Running' $script:fakeService.Status 'Listener returned to running state'
+    Assert-Preserved
+}
+Write-Host 'PASS: all upgrade scenarios. No real services were controlled.'
 Write-Host "Test files: $testRoot"

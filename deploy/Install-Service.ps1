@@ -6,7 +6,7 @@ Requires an explicit installation directory and sensor addresses. Creates a serv
 and firewall rule; database and cloud settings remain in the agency's configuration.
 Use ServiceAccount for a built-in identity or Credential for a dedicated account.
 .EXAMPLE
-.\Install-Service.ps1 -InstallPath 'D:\Apps\SpeedListener' -SensorRemoteAddress '192.0.2.0/24' -ServiceName RegionalSpeedListener -ServiceAccount NetworkService
+.\Install-Service.ps1 -InstallPath 'D:\Apps\EventListener' -SensorRemoteAddress '192.0.2.0/24' -ServiceName RegionalEventListener -ServiceAccount NetworkService
 #>
 
 #Requires -RunAsAdministrator
@@ -15,8 +15,8 @@ param(
     [Parameter(Mandatory = $true)]
     [string[]] $SensorRemoteAddress,
     [Parameter(Mandatory = $true)][string] $InstallPath,
-    [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$ServiceName = 'AtspmSpeedListener',
-    [string]$DisplayName = 'ATSPM Speed Listener',
+    [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$ServiceName = 'AtspmEventListener',
+    [string]$DisplayName = 'ATSPM Event Listener',
     [string]$FirewallRuleName,
     [Parameter(ParameterSetName = 'BuiltInAccount')]
     [ValidateSet('LocalService','NetworkService','LocalSystem')][string]$ServiceAccount = 'LocalService',
@@ -25,9 +25,9 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $InstallPath = (Resolve-Path -LiteralPath $InstallPath).Path
-$exe = Join-Path $InstallPath 'SpeedListener.exe'
+$exe = Join-Path $InstallPath 'EventListener.exe'
 $settings = Join-Path $InstallPath 'appsettings.json'
-if (!(Test-Path -LiteralPath $exe)) { throw "SpeedListener.exe is missing from $InstallPath" }
+if (!(Test-Path -LiteralPath $exe)) { throw "EventListener.exe is missing from $InstallPath" }
 $config = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
 $port = [int]$config.SpeedListenerConfiguration.UdpPort
 if ($port -lt 1 -or $port -gt 65535) { throw 'Invalid UDP port.' }

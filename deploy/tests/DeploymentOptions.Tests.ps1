@@ -30,7 +30,7 @@ function pktmon.exe {
 function Start-Sleep { param($Seconds) }
 try {
     New-Item -ItemType Directory -Path $root | Out-Null
-    Set-Content -LiteralPath (Join-Path $root 'SpeedListener.exe') -Value 'test fixture'
+    Set-Content -LiteralPath (Join-Path $root 'EventListener.exe') -Value 'test fixture'
     Set-Content -LiteralPath (Join-Path $root 'appsettings.json') -Value '{"SpeedListenerConfiguration":{"UdpPort":27000}}'
     # Avoid event-log changes by removing this platform API block from the harness.
     $installerText = $installer.ToString()

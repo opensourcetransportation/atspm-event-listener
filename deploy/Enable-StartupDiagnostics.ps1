@@ -7,14 +7,14 @@ LogPath defaults to startup-diagnostic.log in the supplied installation director
 MaxFileSizeMB defaults to zero, preserving the complete capture without a
 size cap. Normal operational logging continues through the ATSPM providers.
 .EXAMPLE
-.\Enable-StartupDiagnostics.ps1 -InstallPath 'D:\Apps\SpeedListener' -ServiceName RegionalSpeedListener -LogPath 'D:\Diagnostics\listener.log'
+.\Enable-StartupDiagnostics.ps1 -InstallPath 'D:\Apps\EventListener' -ServiceName RegionalEventListener -LogPath 'D:\Diagnostics\listener.log'
 #>
 
 #Requires -RunAsAdministrator
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$InstallPath,
-    [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$ServiceName = 'AtspmSpeedListener',
+    [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$ServiceName = 'AtspmEventListener',
     [string]$LogPath,
     [ValidateRange(0,1048576)][int]$MaxFileSizeMB = 0,
     [ValidateRange(1,300)][int]$TimeoutSeconds = 60
@@ -28,7 +28,7 @@ if (!$registration -or $registration.State -notin @('Running','Stopped')) {
     throw 'The service must be installed and either running or stopped.'
 }
 $exePath = if ($registration.PathName -match '^"([^"]+)"') { $Matches[1] } else { ($registration.PathName -split '\s+')[0] }
-if ([IO.Path]::GetFullPath($exePath) -ne (Join-Path $install 'SpeedListener.exe')) {
+if ([IO.Path]::GetFullPath($exePath) -notin @((Join-Path $install 'EventListener.exe'), (Join-Path $install 'SpeedListener.exe'))) {
     throw 'The service executable does not match InstallPath.'
 }
 $account = if ($registration.StartName -eq 'LocalSystem') { '*S-1-5-18' } else { $registration.StartName }

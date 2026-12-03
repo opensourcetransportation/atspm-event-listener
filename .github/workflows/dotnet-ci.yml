@@ -17,7 +17,7 @@ jobs:
       with:
         dotnet-version: 9.0.x
     - name: Test location zones without ICU IANA lookup
-      run: dotnet test SpeedListener/SpeedListener.Tests/SpeedListener.Tests.csproj -c Release --filter FullyQualifiedName~LocationTimeZoneTests
+      run: dotnet test EventListener/EventListener.Tests/EventListener.Tests.csproj -c Release --filter FullyQualifiedName~LocationTimeZoneTests
 
   deployment-scripts:
     runs-on: windows-latest
@@ -49,10 +49,10 @@ jobs:
           9.0.x
 
     - name: Restore Dependencies
-      run: dotnet restore SpeedListener/SpeedListener.sln
+      run: dotnet restore EventListener/EventListener.sln
 
     - name: Build Solution
-      run: dotnet build SpeedListener/SpeedListener.sln --configuration Release --no-restore
+      run: dotnet build EventListener/EventListener.sln --configuration Release --no-restore
 
     - name: Run xUnit Tests
-      run: dotnet test SpeedListener/SpeedListener.sln --configuration Release --no-build --verbosity normal
+      run: dotnet test EventListener/EventListener.sln --configuration Release --no-build --verbosity normal
