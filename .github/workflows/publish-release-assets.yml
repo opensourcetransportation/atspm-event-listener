@@ -54,8 +54,9 @@ jobs:
       shell: pwsh
       run: |
         New-Item -ItemType Directory -Path publish/deploy,publish/docs | Out-Null
+        Copy-Item deploy/START-HERE.txt -Destination publish
         Copy-Item deploy/*.ps1 -Destination publish/deploy
-        Copy-Item docs/windows-service.md,docs/udot-proxy-install.md -Destination publish/docs
+        Copy-Item docs/windows-service.md,docs/event-listener-install.md,docs/event-listener-upgrade.md,docs/cloud-sql-proxy-install.md,docs/event-listener-udp-cutover.md -Destination publish/docs
 
     - name: Archive Binary
       shell: pwsh

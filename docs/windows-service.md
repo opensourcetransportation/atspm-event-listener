@@ -52,12 +52,13 @@ addresses and service names in examples are placeholders to replace for your age
 
 ## Extract and check connectivity
 
-Open PowerShell **as Administrator** on the test server. Adjust the ZIP path:
+Follow the extraction commands in the [install guide](event-listener-install.md)
+to prepare the release and service folders. In the same Administrator PowerShell
+window, run the connectivity check. The deployment scripts run from the
+extracted release folder.
 
 ```powershell
-Unblock-File C:\Temp\ATSPM-EventListener-win-x64.zip
-Expand-Archive C:\Temp\ATSPM-EventListener-win-x64.zip -DestinationPath C:\Services\ATSPM-EventListener-win-x64
-Set-Location C:\Services\ATSPM-EventListener-win-x64
+Set-Location -LiteralPath 'C:\Temp\ATSPM-EventListener-win-x64'
 $databaseHost = Read-Host 'Database host'
 $databasePort = [int](Read-Host 'Database TCP port')
 Test-NetConnection $databaseHost -Port $databasePort
@@ -244,52 +245,14 @@ same database settings and can write events if sensors are sending traffic.
 Connection failures usually mean network access, credentials, TLS configuration,
 or missing speed-sensor mappings. A zero mapping count prevents startup.
 
-## UDOT staging with a Cloud SQL Auth Proxy
+## Deployment guides
 
-See [Install or upgrade the UDOT staging listener with a proxy](udot-proxy-install.md).
+- [Install a new Event Listener](event-listener-install.md)
+- [Transfer the production UDP port](event-listener-udp-cutover.md)
+- [Install the Cloud SQL Auth Proxy as a service](cloud-sql-proxy-install.md)
+- [Upgrade an existing Event Listener service](event-listener-upgrade.md)
 
-## Upgrade an existing service
-
-Extract a complete new Windows x64 publish package outside the installation folder,
-then run the reusable script in Administrator PowerShell.
-
-For a fresh Event Listener installation, pass `-ServiceName AtspmEventListener`.
-For an existing Speed Listener installation, pass its current service ID and
-install folder. The upgrader updates its executable and local firewall program
-filters in place. The service ID, UDP settings, account and proxy dependency
-carry forward. On failure it attempts to restore the executable registration
-and firewall filters. Group Policy firewall rules tied to the old executable
-must be updated by the policy owner.
-
-```powershell
-$source = 'C:\Temp\ATSPM-EventListener-win-x64'
-& (Join-Path $source 'deploy\Upgrade-Service.ps1') -SourcePath $source `
-    -InstallPath 'C:\Services\ATSPM-SpeedListener-win-x64' `
-    -ServiceName 'AtspmSpeedListener' -TimeoutSeconds 90
-```
-
-The script validates that the registered executable belongs to the installation,
-stops only the selected service (`-ServiceName`, default `AtspmSpeedListener`) with a bounded graceful wait, and backs up every
-runtime file it will replace under `.upgrade-backups` inside the secured install
-folder. It upgrades executables, assemblies, symbols, and the dependency/runtime
-manifests, including nested satellite assemblies. It preserves all `appsettings*`
-files, the `Configuration` directory, logs, service identity, environment and
-firewall rules. Configure any newly required settings separately before upgrading.
-
-A previously running service is restarted and must own the effective UDP port
-observed before the upgrade, including environment, volume or command-line
-overrides. Supply `-ExpectedPort` when the service has multiple UDP bindings or you
-need an explicit readiness port. For a stopped service, the script reads the port
-from appsettings.json unless `-ExpectedPort` is supplied.
-A previously stopped service remains stopped. If copying or startup fails, the
-script restores the previous runtime files, removes newly added runtime files,
-and attempts to restore the original service state. During the rename, the
-backup also includes the prior service command and firewall filters in `registration.json`.
-Rollback failures are reported
-with the backup path. No process is forcibly terminated, and unrelated services are never stopped by this upgrade script.
-
-Retain backups until the upgraded service is verified; remove old backups later
-using your normal maintenance process.
+## Remove a service
 
 To remove service registration and its firewall rule (files remain):
 

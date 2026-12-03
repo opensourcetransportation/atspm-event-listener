@@ -30,10 +30,10 @@ Get-Help .\deploy\Install-Service.ps1 -Full
 Get-Help .\deploy\Test-ServiceSwitchover.ps1 -Examples
 ```
 
+Open START-HERE.txt at the root of the Windows release ZIP to choose a guide.
 The Windows release ZIP includes a complete multi-file publish, deployment
 scripts, and Windows guides. Extract the ZIP to a separate source folder for
-upgrades. Use the [UDOT proxy guide](../docs/udot-proxy-install.md) for a staging
-installation backed by Cloud SQL. The ignored build directory holds local
+upgrades. Use the [Cloud SQL Auth Proxy guide](../docs/cloud-sql-proxy-install.md) for a deployment backed by Cloud SQL. The ignored build directory holds local
 artifacts and historical scripts.
 
 The scripts under `deploy/tests/` use temporary fixtures and mocked system commands. They

@@ -1,7 +1,8 @@
 # ATSPM Event Listener
 
-For Windows setup, see the [service guide](docs/windows-service.md) and the
-[UDOT staging proxy guide](docs/udot-proxy-install.md).
+For Windows deployment, see the [installation guide](docs/event-listener-install.md),
+[proxy service guide](docs/cloud-sql-proxy-install.md), [UDP port cutover guide](docs/event-listener-udp-cutover.md),
+or [upgrade guide](docs/event-listener-upgrade.md).
 
 A .NET worker that receives speed-sensor datagrams and writes hourly compressed
 speed-event logs directly to an ATSPM event-log database. Shared ATSPM domain,

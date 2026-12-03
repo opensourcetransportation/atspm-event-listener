@@ -1,0 +1,23 @@
+ATSPM Event Listener for Windows
+
+Save this ZIP on the Windows server at:
+  C:\Temp\ATSPM-EventListener-win-x64.zip
+
+Extract it to an empty folder at:
+  C:\Temp\ATSPM-EventListener-win-x64
+
+For a new installation:
+  1. Open docs\event-listener-install.md. Extract a second copy to the
+     service folder at C:\Services\ATSPM-EventListener-win-x64.
+     Configure appsettings.json there and register the service.
+  2. For Cloud SQL, leave the listener stopped and follow
+     docs\cloud-sql-proxy-install.md to set up the proxy service.
+  3. If replacing a listener on the same server, follow
+     docs\event-listener-udp-cutover.md to move the live UDP port,
+     verify event writes, and roll back if needed.
+
+For an in-place upgrade of an existing service:
+  Follow docs\event-listener-upgrade.md. Use the existing service's ID
+  and installation folder.
+
+For general Windows service reference, see docs\windows-service.md.
